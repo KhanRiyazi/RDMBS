@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html><head><base target="_top">
+<style>
+body{font:14px Roboto,Arial,sans-serif;margin:12px;color:#202124}
+label{display:block;margin:10px 0 2px;color:#5f6368;font-size:12px}
+select,input,textarea{width:100%;box-sizing:border-box;padding:7px;border:1px solid #dadce0;border-radius:6px;font:inherit}
+button{padding:8px 14px;border:0;border-radius:18px;background:#1a73e8;color:#fff;cursor:pointer;margin:14px 6px 0 0}
+button.s{background:#fff;color:#1a73e8;border:1px solid #dadce0}button.d{background:#d93025}
+#m{margin-top:10px;font-size:13px}
+</style></head><body>
+<h3 style="margin:0 0 6px">Portfolio editor</h3>
+<label>Table</label><select id="t"></select>
+<label>Record (choose one to edit, or New)</label><select id="r"></select>
+<div id="f"></div>
+<button id="save">Save</button><button class="s" id="new">+ New</button><button class="d" id="del">Delete</button>
+<div id="m"></div>
+<script>
+let S,E,C,rows=[],projects=[];
+const $=id=>document.getElementById(id);
+const msg=(t,bad)=>{$('m').textContent=t;$('m').style.color=bad?'#d93025':'#188038'};
+google.script.run.withSuccessHandler(init).ui_schema();
+function init(x){S=x.schema;E=x.enums;C=x.computed;
+ google.script.run.withSuccessHandler(p=>{projects=p;Object.keys(S).forEach(t=>$('t').add(new Option(t,t)));loadTable();}).ui_list('Projects');}
+function loadTable(){google.script.run.withSuccessHandler(r=>{rows=r;fill();}).ui_list($('t').value);}
+function fill(sel){const s=$('r');s.innerHTML='';s.add(new Option('— new record —',''));rows.forEach(x=>s.add(new Option(x.label,x.id)));if(sel)s.value=sel;build();}
+function build(){
+ const t=$('t').value,hit=rows.find(x=>x.id===$('r').value),cur=hit?hit.row:{},f=$('f');f.innerHTML='';
+ S[t].forEach(k=>{
+  if(k==='id'||(C[t]||[]).includes(k))return;
+  const l=document.createElement('label');l.textContent=k;f.appendChild(l);
+  const en=(E[t]||{})[k];let el;
+  if(en){el=document.createElement('select');el.add(new Option('',''));en.forEach(v=>el.add(new Option(v,v)));}
+  else if(k==='project_id'){el=document.createElement('select');el.add(new Option('(none)',''));projects.forEach(p=>el.add(new Option(p.label,p.id)));}
+  else if(['description','notes','takeaway','summary'].includes(k)){el=document.createElement('textarea');el.rows=3;}
+  else el=document.createElement('input');
+  el.dataset.k=k;el.value=cur[k]==null?'':cur[k];f.appendChild(el);});}
+$('t').onchange=loadTable;$('r').onchange=build;$('new').onclick=()=>{$('r').value='';build();};
+$('save').onclick=()=>{const t=$('t').value,d={};
+ document.querySelectorAll('#f [data-k]').forEach(e=>d[e.dataset.k]=e.value);
+ const id=$('r').value;if(id)d.id=id;msg('Saving…');
+ google.script.run.withSuccessHandler(r=>{msg('Saved ✓');reload(r.id);}).withFailureHandler(e=>msg(e.message,1)).ui_save(t,d);};
+$('del').onclick=()=>{const id=$('r').value;if(!id||!confirm('Delete this record?'))return;
+ google.script.run.withSuccessHandler(()=>{msg('Deleted');reload();}).withFailureHandler(e=>msg(e.message,1)).ui_delete($('t').value,id);};
+function reload(sel){google.script.run.withSuccessHandler(p=>{projects=p;
+ google.script.run.withSuccessHandler(r=>{rows=r;fill(sel);}).ui_list($('t').value);}).ui_list('Projects');}
+</script></body></html>
